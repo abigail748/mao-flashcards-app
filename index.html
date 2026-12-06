@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="כרטיסיות מאו">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>כרטיסיות מאו סושי</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#f3f1ec">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  /* Layout: one-screen app. Header bar, a single flip card filling the middle, controls at the bottom.
+     Grid and search open as full-screen layers; the whole card pinch-zooms over the screen. Rice-paper ground, nori ink, salmon accent. */
+  :root {
+    --bg: #f3f1ec;          /* rice paper */
+    --surface: #ffffff;
+    --ink: #17201c;         /* nori */
+    --muted: #66706a;
+    --line: #dcd8cf;
+    --accent: #e4572e;      /* salmon */
+    --accent-ink: #ffffff;
+    --chip: #e9e5dc;
+    --back: #17201c;        /* card back */
+    --back-ink: #f6f3ec;
+    --back-muted: #b9c2bc;
+    --mark: #ffd9cc;
+    --shadow: 0 18px 40px -18px rgba(23, 32, 28, .45);
+    --display: "Suez One", "Assistant", "Arial Hebrew", serif;
+    --body: "Assistant", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+    /* Screen edges taken by the notch, status bar and home bar (iPhone). The Android app already
+       keeps the page clear of its bars, so its build sets these to 0. */
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121815; --surface: #1c2420; --ink: #eef0ea; --muted: #9ba59f; --line: #2e3833;
+      --accent: #f2714c; --accent-ink: #1a0d08; --chip: #26302b;
+      --back: #f3efe6; --back-ink: #17201c; --back-muted: #5d6762; --mark: #5a2a1c;
+      --shadow: 0 18px 40px -18px rgba(0, 0, 0, .8); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121815; --surface: #1c2420; --ink: #eef0ea; --muted: #9ba59f; --line: #2e3833;
+    --accent: #f2714c; --accent-ink: #1a0d08; --chip: #26302b;
+    --back: #f3efe6; --back-ink: #17201c; --back-muted: #5d6762; --mark: #5a2a1c;
+    --shadow: 0 18px 40px -18px rgba(0, 0, 0, .8); color-scheme: dark;
+  }
+
+  /* The screen itself never moves: no page scrolling, panning, bouncing or zooming.
+     Only the card (swipe and pinch) and the lists respond to drags. */
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px;
+    touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
+  }
+  .app {
+    height: 100%; height: 100dvh; display: flex; flex-direction: column; gap: 12px;
+    padding-left: max(16px, var(--sal));
+    padding-right: max(16px, var(--sar));
+    padding-top: max(12px, var(--sat));
+    padding-bottom: max(16px, var(--sab));
+    max-width: 560px; margin: 0 auto; box-sizing: border-box;
+  }
+
+  /* Header (RTL: first child sits on the right) */
+  header { display: flex; align-items: center; gap: 10px; }
+  .brand { flex: 1; min-width: 0; }
+  .brand h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.35rem; line-height: 1.1; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0;
+  }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn:disabled { opacity: .4; cursor: default; }
+  .icon-btn:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .filters { display: flex; gap: 8px; }
+  .filters select {
+    flex: 1; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: 600 .95rem var(--body); padding-inline: 10px;
+  }
+  .pill-btn {
+    height: 40px; padding-inline: 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: 600 .95rem var(--body); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .pill-btn svg { width: 18px; height: 18px; }
+
+  /* Sushi types: a row of chips under the category menu, shown only for סושי */
+  .subs { display: flex; flex-wrap: wrap; gap: 6px; margin-block: -2px; }
+  .subs[hidden] { display: none; }
+  .subs button {
+    flex: none; height: 34px; padding-inline: 14px; border-radius: 17px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: 700 .92rem var(--body); cursor: pointer;
+  }
+  .subs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+  /* Spicy icon from the menu (1, 2 or 3 chillies), shown after a dish's name */
+  .spicy { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.25em; margin-inline-start: .3em; }
+  .back h2 .spicy { width: .8em; height: .8em; vertical-align: -.08em; }
+
+  /* Card stage */
+  .stage { flex: 1; min-height: 0; position: relative; z-index: 2; perspective: 1400px; touch-action: none; }
+  /* The card takes the exact shape of its photo (set in JS from the photo's size); both faces fill it. */
+  .card {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer; touch-action: none;
+    transition: transform .25s ease, opacity .25s ease; will-change: transform;
+  }
+  .card.dragging { transition: none; }
+  .flipper {
+    position: absolute; inset: 0; transform-style: preserve-3d;
+    transition: transform .55s cubic-bezier(.3, .7, .2, 1);
+  }
+  .card.flipped .flipper { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border-radius: 18px; overflow: hidden; box-shadow: var(--shadow);
+  }
+  /* Front: the whole photo and nothing else. The card has the photo's proportions, so nothing is cropped. */
+  .front { background: var(--surface); }
+  .front img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+  .tap-hint { margin: 0; text-align: center; color: var(--muted); font-size: .9rem; }
+  .noimg {
+    width: 100%; height: 100%; display: grid; place-items: center; align-content: center; gap: 10px;
+    background: repeating-linear-gradient(135deg, var(--chip) 0 14px, var(--surface) 14px 28px); color: var(--muted);
+    font-weight: 600; text-align: center;
+  }
+  .noimg svg { width: 56px; height: 56px; opacity: .6; }
+
+  /* Back: same box as the front. --fs is lowered in JS until the text fits the card. */
+  .back {
+    --fs: 1; transform: rotateY(180deg); background: var(--back); color: var(--back-ink);
+    display: flex; flex-direction: column; padding: calc(var(--fs) * 22px) calc(var(--fs) * 22px); box-sizing: border-box;
+  }
+  .back .inner { margin-block: auto; display: flex; flex-direction: column; gap: calc(var(--fs) * 14px); }
+  .back .cat { color: var(--accent); font-weight: 700; font-size: calc(var(--fs) * .95rem); letter-spacing: .02em; }
+  .back h2 {
+    margin: 0; font-family: var(--display); font-weight: 400; font-size: calc(var(--fs) * 2.8rem);
+    line-height: 1.05; text-wrap: balance; overflow-wrap: anywhere;
+  }
+  .back .rule { width: calc(var(--fs) * 52px); height: 4px; border-radius: 2px; background: var(--accent); }
+  .back p { margin: 0; font-size: calc(var(--fs) * 1.2rem); line-height: 1.5; }
+  .back p.empty { color: var(--back-muted); font-style: italic; }
+
+  .card.out-next { transform: translateX(115%) rotate(8deg); opacity: 0; }
+  .card.out-prev { transform: translateX(-115%) rotate(-8deg); opacity: 0; }
+  .card.in-from-next { transform: translateX(-60%); opacity: 0; transition: none; }
+  .card.in-from-prev { transform: translateX(60%); opacity: 0; transition: none; }
+
+  /* Bottom controls */
+  .controls { display: flex; align-items: center; gap: 10px; }
+  .nav-btn {
+    flex: 1; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); font: 700 1.05rem var(--body); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .nav-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .nav-btn svg { width: 20px; height: 20px; }
+  .controls .icon-btn { width: 52px; height: 52px; border-radius: 14px; }
+  .progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; flex: none; }
+  .progress i { display: block; height: 100%; background: var(--accent); transition: width .25s ease; }
+
+  /* Full-screen layers (grid and search) slide up over the app */
+  .overlay {
+    position: fixed; inset: 0; background: var(--bg); z-index: 20; display: flex; flex-direction: column;
+    transform: translateY(100%); transition: transform .3s cubic-bezier(.3, .7, .2, 1); visibility: hidden;
+    padding-top: var(--sat); padding-bottom: var(--sab);
+  }
+  .overlay.open { transform: none; visibility: visible; }
+  .overlay-head {
+    display: flex; align-items: center; gap: 12px; padding-block: 12px;
+    padding-left: max(16px, var(--sal)); padding-right: max(16px, var(--sar));
+    max-width: 960px; width: 100%; margin: 0 auto; box-sizing: border-box;
+  }
+  .overlay-head h2 { margin: 0; flex: 1; font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
+  .seg { display: inline-flex; background: var(--chip); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button {
+    height: 36px; padding-inline: 14px; border: 0; border-radius: 9px; background: transparent; color: var(--ink);
+    font: 700 .95rem var(--body); cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .grid-wrap { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;
+    padding-left: max(16px, var(--sal)); padding-right: max(16px, var(--sar));
+    padding-block: 4px 24px; max-width: 960px; margin: 0 auto; box-sizing: border-box;
+  }
+  .grid h3 {
+    grid-column: 1 / -1; margin: 12px 0 0; font-size: .95rem; font-weight: 700; color: var(--muted);
+    letter-spacing: .02em; border-bottom: 1px solid var(--line); padding-bottom: 6px;
+  }
+  .tile {
+    aspect-ratio: 1; max-width: 100%; border-radius: 14px; overflow: hidden; border: 0; padding: 0; cursor: pointer;
+    background: var(--surface); box-shadow: 0 6px 16px -10px rgba(0,0,0,.5); position: relative; font: inherit; color: inherit;
+  }
+  .tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .tile img.spicy { width: 1.25em; height: 1.25em; display: inline-block; }
+  .tile.current { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tile .noimg svg { width: 36px; height: 36px; }
+  .tile .noimg { font-size: .85rem; }
+  .tile.name-tile {
+    background: var(--back); color: var(--back-ink); display: flex; align-items: center; justify-content: center;
+    padding: 12px; box-sizing: border-box; text-align: center;
+  }
+  .tile.name-tile span { font-family: var(--display); font-size: 1.25rem; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+
+  /* Search */
+  .search-box {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 46px; padding-inline: 12px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  }
+  .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .search-box svg { width: 20px; height: 20px; color: var(--muted); flex: none; }
+  .search-box input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink);
+    font: 600 17px var(--body); height: 100%; padding: 0; user-select: text; -webkit-user-select: text; touch-action: manipulation;
+  }
+  .search-box input::-webkit-search-cancel-button { display: none; }
+  .clear-btn { width: 30px; height: 30px; border: 0; border-radius: 15px; background: var(--chip); color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; }
+  .clear-btn svg { width: 14px; height: 14px; color: inherit; }
+  .clear-btn[hidden] { display: none; }
+  .results {
+    list-style: none; margin: 0 auto; padding: 0 max(16px, var(--sar)) 24px max(16px, var(--sal));
+    max-width: 720px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+  }
+  .result {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer;
+  }
+  .result .thumb { width: 64px; height: 64px; flex: none; border-radius: 10px; overflow: hidden; background: var(--chip); }
+  .result .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .result .thumb .noimg svg { width: 26px; height: 26px; }
+  .result .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .result .nm { font-family: var(--display); font-size: 1.2rem; line-height: 1.15; }
+  .result .ct { color: var(--accent); font-weight: 700; font-size: .82rem; }
+  .result .ds { color: var(--muted); font-size: .9rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .result mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+  .search-msg { text-align: center; color: var(--muted); margin: 32px 16px; font-size: 1rem; line-height: 1.5; }
+
+  /* Pinch-zoom: the whole card (frame and photo) grows past its frame, shown between the progress line
+     and the hint text (the stage is clipped to that band in JS). Letting go springs it back with a small bounce. */
+  .card.zorigin { transform-origin: 0 0; z-index: 5; transition: transform .42s cubic-bezier(.25, 1.12, .5, 1); }
+  .card.zooming { transition: none; }
+
+  @media (min-width: 700px) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card, .flipper, .overlay, .progress i { transition: none !important; }
+  }
+</style>
+
+<div class="app">
+  <header>
+    <button class="icon-btn" id="gridBtn" type="button" aria-label="הצגת כל הכרטיסיות" title="כל הכרטיסיות">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+    </button>
+    <div class="brand">
+      <h1>מאו סושי · כרטיסיות</h1>
+      <p id="counter">1 / 1</p>
+    </div>
+    <button class="icon-btn" id="searchBtn" type="button" aria-label="חיפוש מנה" title="חיפוש מנה">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>
+    </button>
+  </header>
+
+  <div class="filters">
+    <select id="catSelect" aria-label="סינון לפי קטגוריה"></select>
+    <button class="pill-btn" id="shuffleBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+      ערבוב
+    </button>
+  </div>
+  <div class="subs" id="subs" role="group" aria-label="סוג סושי" hidden></div>
+
+  <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+  <div class="stage" id="stage"></div>
+  <p class="tap-hint" id="tapHint" aria-live="polite">הקישו כדי להפוך · צבטו כדי להגדיל</p>
+
+  <div class="controls">
+    <button class="nav-btn" id="prevBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      הקודם
+    </button>
+    <button class="nav-btn primary" id="nextBtn" type="button">
+      הבא
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+  <div class="overlay-head">
+    <button class="icon-btn" id="closeBtn" type="button" aria-label="סגירה">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="ovTitle">כל הכרטיסיות</h2>
+    <div class="seg" role="group" aria-label="מצב תצוגה">
+      <button type="button" id="modePics" aria-pressed="true">תמונות</button>
+      <button type="button" id="modeNames" aria-pressed="false">שמות</button>
+    </div>
+  </div>
+  <div class="grid-wrap"><div class="grid" id="grid"></div></div>
+</div>
+
+<div class="overlay" id="searchOv" role="dialog" aria-modal="true" aria-label="חיפוש מנה">
+  <div class="overlay-head">
+    <button class="icon-btn" id="searchClose" type="button" aria-label="סגירה">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <label class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>
+      <input id="searchInput" type="search" dir="rtl" placeholder="שם מנה או מרכיב…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="חיפוש לפי שם מנה או מרכיב">
+      <button class="clear-btn" id="searchClear" type="button" aria-label="ניקוי החיפוש" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </label>
+  </div>
+  <div class="grid-wrap" id="resultsWrap"><p class="search-msg" id="searchMsg" aria-live="polite"></p><ul class="results" id="results"></ul></div>
+</div>
+
+
+<script>
+const DISHES = [{"cat":"ראשונות","name":"חמוצים יפנים","desc":"מגוון ירקות שורש בתחמיץ יפני","img":"images/001.jpg","h":533,"w":800},{"cat":"ראשונות","name":"אגרול נאמס","desc":"2 יחידות במילוי פרגית קצוצה, אטריות שעועית, פטריות וגזר. על מצע חסה, נענע וכוסברה. מוגש לצד רוטב סום טאם.","img":"images/002.jpg","h":533,"w":800},{"cat":"ראשונות","name":"ספרינג רול","desc":"5 יח דפי וואנטון מטוגנים במילוי אסאדו בבישול ארוך על מצע חסה, נענע, טבעות צ‘ילי וכוסברה לצד איולי חלפיניו","img":"images/003.jpg","h":533,"w":800},{"cat":"ראשונות","name":"טטאקי טונה כתום","desc":"סשימי טונה צרובה, טוביקו שחור, בצל ירוק על מצע רוטב גזר, מירין ויוזו.","img":"images/004.jpg","h":533,"w":800},{"cat":"ראשונות","name":"טטאקי סלמון סגול","desc":"סשימי סלמון ברוטב סלק יוזו ובצל ירוק","img":"images/005.jpg","h":533,"w":800},{"cat":"ראשונות","name":"קראנץ' טרטר סלמון","desc":"טרטר ספייסי סלמון קצוץ דק על קוביות אבוקדו עם רוטב ספייסי מיונז רוטב טריאקי שבבי טמפורה ובצל ירוק","img":"images/006.jpg","spicy":1,"h":533,"w":800},{"cat":"ראשונות","name":"קראנץ' טרטר טונה","desc":"טרטר ספייסי סלמון/טונה קצוץ דק על קוביות אבוקדו עם רוטב ספייסי מיונז רוטב טריאקי שבבי טמפורה ובצל ירוק","img":"images/007.jpg","spicy":1,"h":533,"w":800},{"cat":"ראשונות","name":"סביצ'ה טונה","desc":"סביצ‘ה טונה ברוטב יוזו גזר בליווי פאף אורז טוגוראשי ונענע","img":"images/008.jpg","h":533,"w":800},{"cat":"סלטים","name":"סלט מאו","desc":"כרוב סגול, גזר, קולורבי, כוסברה קצוצה, נבטים, אפונת וואסבי וקשיו. מוגש לצד רוטב איולי יוזו","img":"images/009.jpg","h":533,"w":800},{"cat":"סלטים","name":"סלט פאפיה","desc":"שיערות פפאיה ירוקה, שעועית ירוקה, עגבניות שרי, כוסברה, נענע, טבעות צילי אדום ובוטנים. מוגש לצד רוטב סום טאם","img":"images/010.jpg","h":533,"w":800},{"cat":"סלטים","name":"סלט בנגקוק","desc":"שיערות מלפפון, כרוב סגול, כרוב לבן, בצל ירוק, נבטים, קולורבי, צ'ילי אדום נענע, נתחי עוף ובוטנים. מוגש לצד רוטב בוטנים תאילנדי","img":"images/011.jpg","h":533,"w":800},{"cat":"סלטים","name":"סלט סייגון","desc":"חסה קצוצה, שערות גזר, שערות מלפפון, שערות אושינקו, אטריות שעועית, נענע, כרוב לבן, בוטנים, צ׳ילי וקריספי שאלוט ברוטב וויניגרט צ׳ילי","img":"images/012.jpg","h":533,"w":800},{"cat":"מאו באו","name":"גיוזה פטריות וכמהין","desc":"4 יחידות גיוזה במילוי שיטאקי, פורטבלו, שומפניון ומחית כמהין","img":"images/013.jpg","h":474,"w":800},{"cat":"מאו באו","name":"גיוזה עוף","desc":"מגיע עם רוטב מאו, 4 יחידות","img":"images/014.jpg","h":532,"w":800},{"cat":"מאו באו","name":"באן כרובית בטמפורה","desc":"2 יחידות של לחמניות מאודות במילוי כרובית בטמפורה, בצל מוחמץ, כוסברה, נענע, בזיליקום, טבעות פלפל חריף ואיולי קארי.","img":"images/015.jpg","h":533,"w":800},{"cat":"מאו באו","name":"באן דג בטמפורה","desc":"2 יחידות של לחמניות מאודות במילוי מוסר בטמפורה, מלפפון מוחמץ, כוסברה, נענע, בזיליקום, טבעות פלפל חריף, רוטב מאו ומיונז יפני","img":"images/016.jpg","h":533,"w":800},{"cat":"מאו באו","name":"באן לחי עגל","desc":"2 יחידות של לחמניות מאודות במילוי לחי עגל בבישול ארוך של כשמונה שעות, איולי צ'יפוטלה, מלפפון מוחמץ, כוסברה וקריספי שאלוט","img":"images/017.jpg","spicy":1,"h":533,"w":800},{"cat":"מאו באו","name":"באן טרטר סלמון","desc":"יחידה אחת של לחמנייה מטוגנת במילוי טרטר סלמון חסה, מלפפון מוחמץ ובצל מוחמץ, טרטר טונה, איולי חלפיניו וטוביקו ירוק.","img":"images/018.jpg","h":534,"w":800},{"cat":"מאו באו","name":"באן טרטר טונה","desc":"יחידה אחת של לחמנייה מטוגנת במילוי טרטר טונה חסה, מלפפון מוחמץ ובצל מוחמץ, טרטר טונה, איולי חלפיניו וטוביקו ירוק.","img":"images/019.jpg","spicy":1,"h":533,"w":800},{"cat":"מאו באו","name":"באן קריספי צ'יקן","desc":"2 יחידות של לחמניות מאודות במילוי של חזה עוף קריספי, קולסלאו אסייאתי, מלפפון מוחמץ, ואיולי סרירצ'ה","img":"images/020.jpg","spicy":1,"h":533,"w":800},{"cat":"מוקפצים","name":"בייג'ין","desc":"אטריות ביצים המוקפצות עם רוטב סויה וצ'ילי, ברוקולי ובצל. מוגש עם זוקיני ונבטים","img":"images/021.jpg","h":533,"w":800},{"cat":"מוקפצים","name":"מקאו","desc":"אטריות ביצים מוקפצות ברוטב סויה בוטנים ושומשום קלוי, ברוקולי, בצל, שעועית ירוקה ושיערות מלפפון","img":"images/022.jpg","h":533,"w":800},{"cat":"מוקפצים","name":"קטמנדו","desc":"אטריות ביצים מוקפצות עם רוטב קארי צהוב, חלב קוקוס, ג׳ינג׳ר, למון גראס, בצל וברוקולי, מוגש עם נבטים ומיקס עלים","img":"images/023.jpg","spicy":1,"h":533,"w":800},{"cat":"מוקפצים","name":"קוסמוי","desc":"אטריות ביצים המוקפצות עם רוטב קארי ירוק, חלב קוקוס, עשבי תבלין, בצל, ברוקולי, שעועית ירוקה ותרד","img":"images/024.jpg","spicy":2,"h":533,"w":800},{"cat":"מוקפצים","name":"האנוי","desc":"אטריות ביצים המוקפצות עם רוטב קארי אדום, חלב קוקוס, בצל, עשבי תבלין, שעועית ירוקה קריספי שאלוט ונבטים.","img":"images/025.jpg","spicy":3,"h":533,"w":800},{"cat":"מוקפצים","name":"צ'אנג מאו","desc":"אטריות אורז רחבות המוקפצות עם רוטב סויה מתוקה, שעועית ירוקה, ברוקולי, בצל ונבטים","img":"images/026.jpg","h":533,"w":800},{"cat":"מוקפצים","name":"צ'אזה בקר","desc":"תבשיל בשר וחצילים, בצל, ג‘ינג‘ר, למון גראס, ברוטב סויה מתקתק, בליווי אורז מאודה","img":"images/027.jpg","h":533,"w":800},{"cat":"מוקפצים","name":"שנגחאי פפר סטייק","desc":"סינטה, פלפל ירוק, שעועית ירוקה, בצל סגול, ברוטב פלפלת סויה, ליים, מוגש לצד אורז","img":"images/028.jpg","spicy":1,"h":533,"w":800},{"cat":"מוקפצים","name":"פאד תאי","desc":"אטריות אורז המוקפצות עם גזר, כרוב לבן, ביצה, בצל ירוק, צ'ילי אדום, נבטים ברוטב פאד תאי (ללא גלוטן)","img":null},{"cat":"ילדים","name":"קריספי ילדים","desc":"10 יחידות קריספי צ'יקן ילדים","img":null},{"cat":"ילדים","name":"דיסנילנד ילדים","desc":"אטריות ביצים המוקפצות עם רוטב טריאקי ונתחי עוף","img":"images/031.jpg","h":533,"w":800},{"cat":"ספיישל צמחוני","name":"דרגון","desc":"אבוקדו, גזר, אושינקו, אספרגוס, מעטפת אבוקדו, רוטב פונזו הדרים ופניני אורז","img":"images/032.jpg","h":533,"w":800},{"cat":"ספיישל צמחוני","name":"קריספי בטטה","desc":"בטטה, אושינקו, אבוקדו, גזר, שבבי בטטה ורוטב פונזו הדרים.","img":"images/033.jpg","h":533,"w":800},{"cat":"ספיישל צמחוני","name":"ניו דהלי","desc":"כוסברה, אבוקדו, צ'ילי אדום, בצל ירוק, בוטנים ורוטב איולי קארי","img":"images/034.jpg","h":533,"w":800},{"cat":"ספיישל צמחוני","name":"סאקורה","desc":"גזר, אבוקדו, אושינקו, אספרגוס, טופ גוואקמולי ופנקו סגול","img":"images/035.jpg","h":567,"w":800},{"cat":"ספיישל צמחוני","name":"היער השחור","desc":"פטריות שימאגי בטמפורה, אבוקדו, עירית, אספרגוס, שומשום שחור ואיולי כמהין","img":"images/036.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"סלמון טופ","desc":"אבוקדו, מלפפון, אספרגוס, מעטפת סלמון צרוב ומיונז יפני","img":"images/037.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"טוקיו","desc":"סלמון, עירית, מלפפון, מעטפת אבוקדו, טוביקו ורוטב פונזו","img":"images/038.jpg","h":662,"w":800},{"cat":"ספיישל סלמון","name":"מאו אפוי","desc":"סלמון אפוי, אבוקדו, מלפפון, מעטפת סלמון צרוב, שקדים ורוטב מאו.","img":"images/039.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"נגסאקי","desc":"סלמון אפוי, אבוקדו, אספרגוס, מעטפת סלמון צרוב, ספייסי מיונז ופאף אורז","img":"images/040.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"קלאסי סלמון","desc":"סלמון, אבוקדו, מלפפון, מעטפת סלמון, רוטב פונזו הדרים ופניני אורז","img":"images/041.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"קליפורניה","desc":"ספייסי סלמון, מלפפון, עירית, גבינת סויה, מעטפת סלמון, טוביקו ורוטב סרירצ'ה","img":"images/042.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"פילדלפיה","desc":"סלמון אפוי, מלפפון, גבינת סויה, מעטפת סלמון צרוב, בצל ירוק ופונזו הדרים","img":"images/043.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"דובאי","desc":"סלמון טמפורה, אבוקדו, אושינקו, במעטפת סלמון צרוב באיולי, ספייסי מיונז וקריספי פנקו","img":"images/044.jpg","h":533,"w":800},{"cat":"ספיישל סלמון","name":"ריו","desc":"סלמון נא, אבוקדו, אספרגוס, במעטפת סלמון נא, פונזו סלק ופאף אורז","img":"images/045.jpg","h":627,"w":800},{"cat":"ספיישל סלמון","name":"סוצ'י","desc":"סלמון נא, מלפפון, שמנת, מעטפת סלמון צרוב, פונזו לבן ואיקורה (ביצי סלמון)","img":"images/087.jpg","h":533,"w":800},{"cat":"ספיישל מוסר","name":"טוסקנה","desc":"מוסר בטמפורה, מלפפון, עירית, מעטפת זוקיני ורוטב איולי כמהין.","img":"images/046.jpg","h":533,"w":800},{"cat":"ספיישל מוסר","name":"לונדון","desc":"מוסר בטמפורה, בטטה, עירית, מעטפת אבוקדו, קריספי תפו\"א ומיונז","img":"images/047.jpg","h":533,"w":800},{"cat":"ספיישל מוסר","name":"פינגר ליים","desc":"מוסר בטמפורה, אבוקדו, גזר, מעטפת מוסר צרוב, פינגר ליים, רוטב מאו וטוגראשי","img":"images/048.jpg","h":533,"w":800},{"cat":"ספיישל מוסר","name":"בנגלדש","desc":"מוסר, אבוקדו, כוסברה, צ'ילי אדום, מעטפת טונה, רוטב צ'אטני מנגו ופאף אורז","img":"images/049.jpg","h":533,"w":800},{"cat":"ספיישל מוסר","name":"בומבי","desc":"ספייסי סלמון נא, אבוקדו, מלפפון, מעטפת מוסר, איולי קארי וציפס תפו\"א","img":"images/050.jpg","h":707,"w":800},{"cat":"ספיישל מוסר","name":"לימסול","desc":"מוסר טמפורה, שמנת, עירית, מלפפון, צ׳ילי, מעטפת אבוקדו, ריבת יוזו ופנקו סגול","img":"images/051.jpg","h":533,"w":800},{"cat":"ספיישל מוסר","name":"ברלין","desc":"מוסר, מלפפון, אבוקדו, מעטפת מוסר, ספייסי מיונז, יוזו סלק, וקריספי שאלוט","img":"images/052.jpg","h":533,"w":800},{"cat":"ספיישל טונה","name":"טונה יוזו","desc":"מלפפון, אבוקדו, אספרגוס, מעטפת טונה, צ'ילי אדום, בצל ירוק וריבת יוזו.","img":"images/053.jpg","h":533,"w":800},{"cat":"ספיישל טונה","name":"קופנגן","desc":"טונה, אבוקדו, מנגו, עירית, מלפפון, מעטפת טונה, בוטנים ורוטב קארי.","img":"images/054.jpg","h":533,"w":800},{"cat":"ספיישל טונה","name":"קיוטו","desc":"טונה, אבוקדו, מלפפון, מעטפת טונה, רוטב פונזו הדרים ופוריקקי","img":"images/055.jpg","h":533,"w":800},{"cat":"ספיישל טונה","name":"קנקון","desc":"ספייסי טונה, אבוקדו, מעטפת טונה, גוואקמולי ונאצ'וס.","img":"images/056.jpg","spicy":1,"h":533,"w":800},{"cat":"ספיישל טונה","name":"ריינבו","desc":"טונה, מוסר, אבוקדו, מעטפת סלמון, בצל ירוק ורוטב סרירצ'ה","img":"images/057.jpg","spicy":1,"h":533,"w":800},{"cat":"ספיישל טונה","name":"מנהטן רול","desc":"טונה, מלפפון, עירית. מעטפת אבוקדו, טוביקו, ספייסי מיונז ושומשום קלוי","img":"images/058.jpg","h":533,"w":800},{"cat":"ספיישל טונה","name":"סשימי רול","desc":"4 יחידות טונה, מוסר, סלמון, אבוקדו, מעטפת מלפפון","img":"images/059.jpg","h":615,"w":800},{"cat":"ספיישל טונה","name":"זנזיבר","desc":"טונה, עירית, מלפפון, אספרגוס, מעטפת מנגו/אבוקדו, פונזו שחור וקוקוס קלוי","img":"images/060.jpg","h":533,"w":800},{"cat":"ספיישל טונה","name":"יוקוהמה רול","desc":"","img":null},{"cat":"סושי סטרילי","name":"I/O צמחוני סטרילי","desc":"אינסייד אאוט 8 יחידות, ניתן לבחור עד 3 ירקות לרול.","img":"images/061.jpg","h":534,"w":800},{"cat":"סושי סטרילי","name":"I/O דגים סטרילי","desc":"אינסייד אאוט 8 יחידות, דג אחד לבחירה ועד 3 ירקות לרול.","img":"images/062.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"מאקי צמחוני סטרילי","desc":"מאקי צמחוני 8 יחידות, ניתן לבחור עד 3 ירקות לרול.","img":"images/063.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"מאקי דגים סטרילי","desc":"מאקי 8 יחידות, דג אחד לבחירה, ניתן לבחור עד 3 ירקות לרול.","img":"images/064.jpg","h":534,"w":800},{"cat":"סושי סטרילי","name":"דרגון סטרילי","desc":"אבוקדו, גזר, אושינקו, אספרגוס, מעטפת אבוקדו, פניני אורז ורוטב פונזו הדרים","img":"images/065.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"קריספי בטטה סטרילי","desc":"בטטה, אושינקו, אבוקדו, גזר, קריספי בטטה ורוטב פונזו הדרים","img":"images/066.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"ניו דהלי סטרילי","desc":"כרובית בטמפורה, כוסברה, אבוקדו, בוטנים, צ'ילי אדום, בצל ירוק ורוטב איולי קארי","img":"images/067.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"לונדון סטרילי","desc":"מוסר בטמפורה, בטטה, עירית, מעטפת אבוקדו, קריספי תפו\"א ומיונז יפני","img":"images/068.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"נגאסקי סטרילי","desc":"ספייסי סלמון אפוי, אבוקדו, אספרגוס, ספייסי מיונז ופאף אורז","img":"images/069.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"פילדלפיה סטרילי","desc":"סלמון אפוי, מלפפון, גבינת סויה, רוטב פונזו הדרים ובצל ירוק","img":"images/070.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"פינגר ליים סטרילי","desc":"מוסר בטמפורה, אבוקדו, גזר, רוטב מאו, טוגראשי ופינגר ליים.","img":"images/071.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"דובאי סטרילי","desc":"אבוקדו, אושינקו, ספייסי מיונז וקריספי פנקו","img":"images/072.jpg","h":533,"w":800},{"cat":"סושי סטרילי","name":"מאו אפוי סטרילי","desc":"סלמון אפוי, אבוקדו, מלפפון, שקדים ורוטב מאו.","img":null},{"cat":"סושי סטרילי","name":"היער השחור סטרילי","desc":"","img":"images/074.jpg","h":236,"w":359},{"cat":"סושי סטרילי","name":"סאקורה סטרילי","desc":"","img":null},{"cat":"סושי סטרילי","name":"לימסול סטרילי","desc":"","img":null},{"cat":"סושי בהרכבה","name":"I/O צמחוני","desc":"אינסייד אאוט 8 יחידות, ניתן לבחור עד 3 ירקות לרול.","img":"images/077.jpg","h":534,"w":800},{"cat":"סושי בהרכבה","name":"I/O דגים","desc":"אינסייד אאוט 8 יחידות, דג אחד לבחירה ועד 3 ירקות לרול.","img":"images/078.jpg","h":534,"w":800},{"cat":"סושי בהרכבה","name":"מאקי צמחוני","desc":"מאקי צמחוני 8 יחידות, ניתן לבחור עד 3 ירקות לרול.","img":"images/079.jpg","h":533,"w":800},{"cat":"סושי בהרכבה","name":"מאקי דגים","desc":"מאקי 8 יחידות, דג אחד לבחירה, ניתן לבחור עד 3 ירקות לרול.","img":"images/080.jpg","h":534,"w":800},{"cat":"סשימי | נגירי","name":"סשימי טונה","desc":"6 יחידות סשימי טונה","img":"images/081.jpg","h":533,"w":800},{"cat":"סשימי | נגירי","name":"סשימי סלמון","desc":"6 יחידות סשימי סלמון","img":"images/082.jpg","h":533,"w":800},{"cat":"סשימי | נגירי","name":"סשימי מוסר","desc":"6 יחידות סשימי מוסר ים","img":"images/083.jpg","h":533,"w":800},{"cat":"סשימי | נגירי","name":"ניגרי טונה","desc":"2 יחידות","img":"images/084.jpg","h":534,"w":800},{"cat":"סשימי | נגירי","name":"ניגרי סלמון","desc":"2 יחידות","img":"images/085.jpg","h":534,"w":800},{"cat":"סשימי | נגירי","name":"ניגרי מוסר","desc":"2 יחידות","img":"images/086.jpg","h":534,"w":800}];
+const SPICY_ICONS = {"1":"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA5NiA5NiI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI5LjEuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4wIEJ1aWxkIDE0MikgIC0tPgogIDxkZWZzPgogICAgPHN0eWxlPgogICAgICAuc3QwIHsKICAgICAgICBmaWxsOiAjZmZmOwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNNDgsMmgwYzI1LjQsMCw0NiwyMC42LDQ2LDQ2aDBjMCwyNS40LTIwLjYsNDYtNDYsNDZoMGMtMjUuNCwwLTQ2LTIwLjYtNDYtNDZoMEMyLDIyLjYsMjIuNiwyLDQ4LDJaIi8+CiAgPHBhdGggZD0iTTQ4LDk2QzIxLjUsOTYsMCw3NC41LDAsNDhTMjEuNSwwLDQ4LDBzNDgsMjEuNSw0OCw0OC0yMS41LDQ4LTQ4LDQ4Wk00OCw0QzIzLjcsNCw0LDIzLjcsNCw0OHMxOS43LDQ0LDQ0LDQ0LDQ0LTE5LjcsNDQtNDRTNzIuMyw0LDQ4LDRaIi8+CiAgPHBhdGggZD0iTTcxLjYsNjMuMmMwLDAsMC0uMSwwLS4yLDAsMCwwLDAsMCwwLDAsMCwwLDAsMC0uMSwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAtLjEsMC0uMiwwLTEwLjQuOS0yMS45LTYtMjguMy0xOC4yLS42LTEuMi0xLjYtMy4zLTIuMy00LjcuMi0uMS40LS4yLjYtLjMsMCwwLDAtLjEsMC0uMi0uOC0yLTIuNi0zLjYtNC45LTQuNC0uNy0uMi0xLjQtLjMtMi4xLS4zLS43LTEuMi0xLjktMi0zLjItMi0uMiwwLS41LS4yLS42LS40bC00LjEtNy44Yy0uMi0uMy0uNi0uMy0uOCwwbC0xLjUsM2MwLC4xLDAsLjMsMCwuNGwzLjMsNi40Yy4xLjIuMS41LDAsLjctLjUsMS4xLS41LDIuNSwwLDMuNi0uMy42LS42LDEuMi0uOCwxLjktLjcsMi40LS4zLDQuOS44LDYuNywwLDAsLjEsMCwuMiwwLC4yLDAsLjMtLjIuNS0uMy43LDEuNiwxLjYsMy41LDIuMiw0LjgsOC4xLDE1LjQsMjQuMywyMi41LDM2LjMsMTUuOCwxLjgtMSwzLjQtMi4zLDQuOC0zLjgsMCwwLDAtLjEuMS0uMiwwLDAsMCwwLDAsMFoiLz4KICA8cGF0aCBkPSJNMjkuNSw0MC4zYy42LTIuMiwyLTQsMy43LTQuOS42LS40LDEuNC0uNiwyLjEtLjgtMS44LS40LTMuNiwwLTUuMS44LTEuNy45LTMuMSwyLjYtMy43LDQuOS0uNywyLjQtLjMsNC45LjgsNi43LDAsMCwuMSwwLC4yLDAsLjctLjMsMS40LS44LDItMS40LS42LTEuNi0uNy0zLjUtLjItNS4zaDBaIi8+Cjwvc3ZnPg==","2":"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA5NiA5NiI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI5LjEuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4wIEJ1aWxkIDE0MikgIC0tPgogIDxkZWZzPgogICAgPHN0eWxlPgogICAgICAuc3QwIHsKICAgICAgICBmaWxsOiAjZmZmOwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNNDgsMmgwYzI1LjQsMCw0NiwyMC42LDQ2LDQ2aDBjMCwyNS40LTIwLjYsNDYtNDYsNDZoMGMtMjUuNCwwLTQ2LTIwLjYtNDYtNDZoMEMyLDIyLjYsMjIuNiwyLDQ4LDJaIi8+CiAgPHBhdGggZD0iTTQ4LDk2QzIxLjUsOTYsMCw3NC41LDAsNDhTMjEuNSwwLDQ4LDBzNDgsMjEuNSw0OCw0OC0yMS41LDQ4LTQ4LDQ4Wk00OCw0QzIzLjcsNCw0LDIzLjcsNCw0OHMxOS43LDQ0LDQ0LDQ0LDQ0LTE5LjcsNDQtNDRTNzIuMyw0LDQ4LDRaIi8+CiAgPHBhdGggZD0iTTcwLjIsNjYuOGMtOS45LTMuNS0xNy43LTE0LjctMTguOC0yOC41LS4xLTEuMy0uMi0zLjctLjItNS4zLjIsMCwuNCwwLC43LDAsMCwwLC4xLDAsLjEtLjIsMC0yLjEtLjktNC40LTIuOC02LjEtLjYtLjUtMS4yLS45LTEuOC0xLjItLjEtMS40LTEtMi42LTIuMS0zLjItLjItLjEtLjQtLjMtLjQtLjZsLS43LTguOWMwLS40LS40LS41LS43LS4zbC0yLjYsMi4xYy0uMSwwLS4yLjItLjIuNGwuNiw3LjJjMCwuMiwwLC41LS4zLjYtLjkuOC0xLjQsMi0xLjQsMy4zLS41LjQtMS4xLjktMS41LDEuNC0xLjYsMS45LTIuMiw0LjMtMS44LDYuNCwwLDAsMCwuMS4yLjEuMiwwLC40LDAsLjYsMCwwLDEuOCwwLDMuOS4yLDUuMywxLjQsMTcuNSwxMy41LDMwLjcsMjcuMSwyOS42LjMsMCwuNSwwLC44LDAsMCwwLDAsMCwwLDAsMS44LS4yLDMuNS0uNyw1LjItMS40LjQtLjIuNC0uNywwLS44WiIvPgogIDxwYXRoIGQ9Ik00MS44LDI4LjhjMS40LTEuOCwzLjQtMi44LDUuMy0yLjkuMywwLC43LDAsMSwwLTEuNS0uOS0zLjEtMS4zLTQuNi0xLjItMS45LjEtMy45LDEuMS01LjMsMi45LTEuNiwxLjktMi4yLDQuMy0xLjgsNi40LDAsMCwwLC4xLjIuMSwxLjEsMCwyLjMtLjMsMy40LS45LjEtMS42LjgtMy4yLDEuOS00LjVoMFoiLz4KICA8cGF0aCBkPSJNNjMuNiw3Ni45YzAsMCwwLS4xLDAtLjIsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLS4xLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMC0uMSwwLS4yLDAtMTAuNC45LTIxLjktNi0yOC4zLTE4LjItLjYtMS4yLTEuNi0zLjMtMi4zLTQuNy4yLS4xLjQtLjIuNi0uMywwLDAsMC0uMSwwLS4yLS44LTItMi42LTMuNi00LjktNC40LS43LS4yLTEuNC0uMy0yLjEtLjMtLjctMS4yLTEuOS0yLTMuMi0yLS4yLDAtLjUtLjItLjYtLjRsLTQuMS03LjhjLS4yLS4zLS42LS4zLS44LDBsLTEuNSwzYzAsLjEsMCwuMywwLC40bDMuMyw2LjRjLjEuMi4xLjUsMCwuNy0uNSwxLjEtLjUsMi41LDAsMy42LS4zLjYtLjYsMS4yLS44LDEuOS0uNywyLjQtLjMsNC45LjgsNi43LDAsMCwuMSwwLC4yLDAsLjIsMCwuMy0uMi41LS4zLjcsMS42LDEuNiwzLjUsMi4yLDQuOCw4LjEsMTUuNCwyNC4zLDIyLjUsMzYuMywxNS44LDEuOC0xLDMuNC0yLjMsNC44LTMuOCwwLDAsMC0uMS4xLS4yLDAsMCwwLDAsMCwwWiIvPgogIDxwYXRoIGQ9Ik0yMS41LDU0Yy42LTIuMiwyLTQsMy43LTQuOS42LS40LDEuNC0uNiwyLjEtLjgtMS44LS40LTMuNiwwLTUuMS44LTEuNy45LTMuMSwyLjYtMy43LDQuOS0uNywyLjQtLjMsNC45LjgsNi43LDAsMCwuMSwwLC4yLDAsLjctLjMsMS40LS44LDItMS40LS42LTEuNi0uNy0zLjUtLjItNS4zaDBaIi8+Cjwvc3ZnPg==","3":"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA5NiA5NiI+CiAgPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI5LjEuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDIuMS4wIEJ1aWxkIDE0MikgIC0tPgogIDxkZWZzPgogICAgPHN0eWxlPgogICAgICAuc3QwIHsKICAgICAgICBmaWxsOiAjZmZmOwogICAgICB9CiAgICA8L3N0eWxlPgogIDwvZGVmcz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNNDgsMmgwYzI1LjQsMCw0NiwyMC42LDQ2LDQ2aDBjMCwyNS40LTIwLjYsNDYtNDYsNDZoMGMtMjUuNCwwLTQ2LTIwLjYtNDYtNDZoMEMyLDIyLjYsMjIuNiwyLDQ4LDJaIi8+CiAgPHBhdGggZD0iTTQ4LDk2QzIxLjUsOTYsMCw3NC41LDAsNDhTMjEuNSwwLDQ4LDBzNDgsMjEuNSw0OCw0OC0yMS41LDQ4LTQ4LDQ4Wk00OCw0QzIzLjcsNCw0LDIzLjcsNCw0OHMxOS43LDQ0LDQ0LDQ0LDQ0LTE5LjcsNDQtNDRTNzIuMyw0LDQ4LDRaIi8+CiAgPHBhdGggZD0iTTY2LjIsNjQuNGMtOS45LTMuNC0xNy43LTE0LjEtMTguOC0yNy41LS4xLTEuMy0uMi0zLjUtLjItNS4xLjIsMCwuNCwwLC43LDAsMCwwLC4xLDAsLjEtLjIsMC0yLjEtLjktNC4zLTIuOC01LjgtLjMtLjMtLjctLjUtMS4xLS44LDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLS4yLS4xLS40LS4yLS42LS4zLS4xLTEuNC0xLTIuNS0yLjEtMy4xLS4yLS4xLS40LS4zLS40LS42bC0uNy04LjZjMC0uMy0uNC0uNS0uNy0uM2wtMi42LDJjLS4xLDAtLjIuMi0uMi40bC42LDdjMCwuMiwwLC40LS4zLjYtLjkuOC0xLjQsMS45LTEuNCwzLjItLjUuNC0xLjEuOC0xLjUsMS40LS4yLjItLjQuNS0uNS43LS42LjktMSwyLTEuMiwzLDAsLjMtLjEuNi0uMS45LDAsLjMsMCwuNSwwLC44czAsLjUsMCwuOGMwLDAsMCwwLDAsMCwwLDAsMCwuMS4yLjEsMCwwLDAsMCwwLDAsLjIsMCwuNCwwLC42LDAsMCwxLjcsMCwzLjcuMiw1LjEsMS40LDE2LjksMTMuNSwyOS42LDI3LjEsMjguNS4zLDAsLjUsMCwuOCwwLDAsMCwwLDAsMCwwLDEuOC0uMiwzLjUtLjYsNS4yLTEuMy40LS4xLjQtLjcsMC0uOFoiLz4KICA8cGF0aCBkPSJNODEuNiw1OC4xYy03LTQuMi0xMS44LTEyLjQtMTIuOC0yMi4xLjMsMCwuNywwLDEsMCwwLDAsLjEsMCwuMi0uMi4yLTIuMS0uNi00LjMtMi4zLTYtLjQtLjQtLjctLjctMS4xLS45LDAsMCwwLDAsMCwwLS4xLDAtLjItLjEtLjMtLjItLjEsMC0uMy0uMi0uNC0uMywwLTEuMy0uOC0yLjQtMS44LTMuMS0uMi0uMS0uMy0uNC0uMy0uNnYtOC42YzAtLjMtLjEtLjYtLjQtLjRsLTIuOCwxLjdjLS4xLDAtLjQuMy0uNC42djYuOGMwLC4yLS4xLjQtLjMuNi0xLC43LTEuNywxLjktMS43LDMuMywwLDAsMCwwLDAsMC0uMi4yLS41LjMtLjcuNSwwLDAsMCwwLDAsMC0uMi4yLS41LjQtLjcuNi0xLjcsMS43LTIuNSw0LTIuMyw2LjEsMCwwLDAsLjEuMi4yLjIsMCwuMywwLC41LDAsMS45LDEyLjEsOS44LDIxLjcsMjAuNCwyMywuNSwwLDEsLjEsMS40LjEuMSwwLC4zLDAsLjQsMCwuMywwLC43LDAsMSwwLC4yLDAsLjQsMCwuNSwwLC4zLDAsLjYsMCwuOSwwLC4yLDAsLjQsMCwuNiwwLDAsMCwuMSwwLC4yLDAsMCwwLDAsMCwwLDAsLjQsMCwuOCwwLDEuMS0uMi40LDAsLjUtLjYuMS0uOFoiLz4KICA8cGF0aCBkPSJNNTkuNiw3NC4xYzAsMCwwLDAsMC0uMSwwLDAsMCwwLDAsMCwwLDAsMCwwLDAtLjEsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLDAsMCwwLS4xLDAtLjIsMC0xMC40LjktMjEuOS01LjgtMjguMy0xNy42LS42LTEuMS0xLjYtMy4yLTIuMy00LjYuMi0uMS40LS4yLjYtLjMsMCwwLDAtLjEsMC0uMi0uOC0xLjktMi42LTMuNS00LjktNC4yLS4zLDAtLjYtLjItLjktLjIsMCwwLDAsMCwwLDAtLjIsMC0uNSwwLS43LDAsMCwwLS4xLDAtLjIsMC0uMSwwLS4yLDAtLjQsMC0uNy0xLjItMS45LTEuOS0zLjItMS45LS4yLDAtLjUtLjItLjYtLjRsLTQuMS03LjZjLS4yLS4zLS42LS4zLS44LDBsLTEuNSwyLjljMCwuMSwwLC4zLDAsLjRsMy4zLDYuMWMuMS4yLjEuNCwwLC43LS41LDEuMS0uNSwyLjQsMCwzLjUtLjMuNi0uNiwxLjItLjgsMS45LS41LDEuOC0uNCwzLjUuMSw1LC4yLjUuNCwxLC43LDEuNCwwLDAsLjEsMCwuMiwwLC4yLDAsLjMtLjIuNS0uMy43LDEuNiwxLjYsMy40LDIuMiw0LjYsOC4xLDE0LjksMjQuMywyMS43LDM2LjMsMTUuMiwxLjgtMSwzLjQtMi4yLDQuOC0zLjYsMCwwLDAtLjEuMS0uMiwwLDAsMCwwLDAsMFoiLz4KPC9zdmc+"};
+const SPICY_LABEL = { 1: 'חריפות קלה', 2: 'חריפות בינונית', 3: 'מאוד חריף' };
+
+/* Sushi: the menu's sushi sections become one category, "סושי", with a type for each section. */
+const SUSHI = 'סושי';
+const SUSHI_TYPES = [
+  ['סטרילי', 'סושי סטרילי'],
+  ['סלמון', 'ספיישל סלמון'],
+  ['טונה', 'ספיישל טונה'],
+  ['מוסר', 'ספיישל מוסר'],
+  ['צמחוני', 'ספיישל צמחוני'],
+];
+const SUB_OF = Object.fromEntries(SUSHI_TYPES.map(([sub, menuCat]) => [menuCat, sub]));
+DISHES.forEach(d => {
+  d.sub = SUB_OF[d.cat] || null;
+  d.group = d.sub ? SUSHI : d.cat;
+  d.label = d.sub ? `${SUSHI} · ${d.sub}` : d.cat;
+});
+const groups = [...new Set(DISHES.map(d => d.group))];
+const subs = SUSHI_TYPES.map(t => t[0]);
+/* Sections in display order: each category, with sushi split by type. */
+const sections = groups.flatMap(g => g === SUSHI ? subs.map(s => `${SUSHI} · ${s}`) : [g]);
+const sectionRank = Object.fromEntries(sections.map((s, i) => [s, i]));
+const sorted = DISHES.map((d, i) => i).sort((a, b) => sectionRank[DISHES[a].label] - sectionRank[DISHES[b].label] || a - b);
+
+const NOIMG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8" transform="rotate(45 12 12)"/></svg>';
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('mao-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('mao-' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let cat = store.get('group', 'all');
+if (cat !== 'all' && !groups.includes(cat)) cat = 'all';
+let sub = store.get('sub', 'all');
+if (sub !== 'all' && !subs.includes(sub)) sub = 'all';
+let shuffled = store.get('shuffle', false);
+let order = [];
+let pos = 0;
+let flipped = false;
+let gridMode = store.get('gridMode', 'pics');
+
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function spicyHTML(d) {
+  return d.spicy ? `<img class="spicy" src="${SPICY_ICONS[d.spicy]}" alt="${SPICY_LABEL[d.spicy]}" title="${SPICY_LABEL[d.spicy]}" draggable="false">` : '';
+}
+function inFilter(d) { return cat === 'all' || (d.group === cat && (cat !== SUSHI || sub === 'all' || d.sub === sub)); }
+function filterLabel() { return cat === SUSHI && sub !== 'all' ? `${SUSHI} · ${sub}` : cat; }
+
+function buildOrder(keepId) {
+  order = sorted.filter(i => inFilter(DISHES[i]));
+  if (shuffled) {
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  }
+  const at = keepId == null ? -1 : order.indexOf(keepId);
+  pos = at >= 0 ? at : 0;
+}
+
+function frontHTML(d) {
+  return d.img
+    ? `<img src="${d.img}" alt="${esc(d.name)}" draggable="false">`
+    : `<div class="noimg">${NOIMG_SVG}<span>אין תמונה בתפריט</span></div>`;
+}
+
+function cardHTML(d) {
+  const desc = d.desc ? `<p>${esc(d.desc)}</p>` : `<p class="empty">אין תיאור בתפריט</p>`;
+  return `<div class="flipper">
+      <div class="face front">${frontHTML(d)}</div>
+      <div class="face back"><div class="inner"><span class="cat">${esc(d.label)}</span><h2>${esc(d.name)}${spicyHTML(d)}</h2><div class="rule"></div>${desc}</div></div>
+    </div>`;
+}
+
+/* Size the card to the photo's proportions (uncropped), as large as fits in the stage, centered.
+   Cards without a photo use 4:3. Then shrink the back's text until it fits the same box. */
+function layoutCard(el) {
+  const d = DISHES[Number(el.dataset.i)];
+  const ratio = d.w && d.h ? d.w / d.h : 4 / 3;
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  let w = sw, h = sw / ratio;
+  if (h > sh) { h = sh; w = sh * ratio; }
+  w = Math.floor(w); h = Math.floor(h);
+  Object.assign(el.style, { width: w + 'px', height: h + 'px', left: Math.floor((sw - w) / 2) + 'px', top: Math.floor((sh - h) / 2) + 'px' });
+  fitBack(el.querySelector('.back'));
+}
+
+function fitBack(back) {
+  const inner = back.querySelector('.inner');
+  let fs = 1;
+  back.style.setProperty('--fs', fs);
+  const fits = () => {
+    const cs = getComputedStyle(back);
+    const room = back.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    return inner.scrollHeight <= room && inner.scrollWidth <= back.clientWidth;
+  };
+  while (!fits() && fs > 0.35) { fs = Math.round((fs - 0.05) * 100) / 100; back.style.setProperty('--fs', fs); }
+}
+
+function makeCard() {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.dataset.i = order[pos];
+  el.setAttribute('role', 'button');
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('aria-label', 'כרטיסייה, הקישו כדי להפוך');
+  el.innerHTML = cardHTML(DISHES[order[pos]]);
+  attachGestures(el);
+  return el;
+}
+
+function relayout() {
+  stage.querySelectorAll('.card:not(.out-next):not(.out-prev)').forEach(el => {
+    if (el.resetZoom) el.resetZoom();
+    layoutCard(el);
+  });
+}
+window.addEventListener('resize', relayout);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+
+function render(direction) {
+  flipped = false;
+  const old = stage.querySelector('.card');
+  const el = makeCard();
+  if (old && direction) {
+    old.classList.remove('dragging');
+    old.style.transform = '';
+    old.classList.add(direction === 'next' ? 'out-next' : 'out-prev');
+    old.style.pointerEvents = 'none';
+    setTimeout(() => old.remove(), 260);
+    el.classList.add(direction === 'next' ? 'in-from-next' : 'in-from-prev');
+    stage.appendChild(el);
+    layoutCard(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('in-from-next', 'in-from-prev')));
+  } else {
+    stage.innerHTML = '';
+    stage.appendChild(el);
+    layoutCard(el);
+  }
+  $('counter').textContent = `${pos + 1} מתוך ${order.length}` + (cat === 'all' ? '' : ` · ${filterLabel()}`);
+  $('bar').style.width = ((pos + 1) / order.length * 100) + '%';
+  updateHint(el);
+  store.set('cur', order[pos]);
+  preload();
+}
+
+function preload() {
+  [1, -1].forEach(o => {
+    const d = DISHES[order[(pos + o + order.length) % order.length]];
+    if (d && d.img) { const i = new Image(); i.src = d.img; }
+  });
+}
+
+function next() { pos = (pos + 1) % order.length; render('next'); }
+function prev() { pos = (pos - 1 + order.length) % order.length; render('prev'); }
+function currentCard() { return stage.querySelector('.card:not(.out-next):not(.out-prev)'); }
+function flip() {
+  const el = currentCard();
+  if (!el) return;
+  if (el.resetZoom) el.resetZoom();
+  flipped = !flipped;
+  el.classList.toggle('flipped', flipped);
+}
+
+const HINT = 'הקישו כדי להפוך · צבטו כדי להגדיל';
+const HINT_NOIMG = 'הקישו על הכרטיס כדי להפוך אותו';
+function updateHint(el) {
+  $('tapHint').textContent = el && el.querySelector('.front img') ? HINT : HINT_NOIMG;
+}
+
+/* Card gestures, all on the card itself:
+   - tap = flip; swipe right = next card, swipe left = previous card
+   - pinch with two fingers on the photo = the whole card zooms in place, growing past its frame, shown only
+     between the progress line and the hint text; lifting the fingers springs it back to normal size */
+const ZMAX = 5;
+function attachGestures(el) {
+  const img = el.querySelector('.front img');
+  const z = { s: 1, tx: 0, ty: 0 };
+  const pts = new Map();
+  let mode = null;   // 'pending' | 'swipe' | 'scroll' | 'pinch' | 'pan' | 'done'
+  let sx = 0, sy = 0, dx = 0, pan0 = null, pinch = null, originTimer = 0, wheelTimer = 0;
+
+  /* The card's top-left corner on screen before any zoom (its layout position in the stage). */
+  function base() { const r = stage.getBoundingClientRect(); return { x: r.left + el.offsetLeft, y: r.top + el.offsetTop }; }
+  /* Where the zoomed card may show: full width, from under the progress line down to the hint text. */
+  function band() {
+    return { left: 0, right: window.innerWidth,
+             top: document.querySelector('.progress').getBoundingClientRect().bottom,
+             bottom: $('tapHint').getBoundingClientRect().top };
+  }
+  function clipStage(on) {
+    if (!on) { stage.style.clipPath = ''; return; }
+    const r = stage.getBoundingClientRect(), v = band();
+    stage.style.clipPath = `inset(${v.top - r.top}px ${r.right - v.right}px ${r.bottom - v.bottom}px ${v.left - r.left}px)`;
+  }
+  /* Keep the zoomed card covering the band: no empty gap opens at an edge while there is card to show there. */
+  function limit(t, b0, size, lo0, hi0) {
+    const S = size * z.s, room = hi0 - lo0;
+    const lo = lo0 + Math.min(0, room - S), hi = lo0 + Math.max(0, room - S);
+    return Math.min(hi, Math.max(lo, b0 + t)) - b0;
+  }
+  function applyZoom(anim) {
+    if (!img) return;
+    const b = base(), v = band();
+    z.s = Math.min(ZMAX, Math.max(1, z.s));
+    z.tx = limit(z.tx, b.x, el.offsetWidth, v.left, v.right);
+    z.ty = limit(z.ty, b.y, el.offsetHeight, v.top, v.bottom);
+    const on = z.s > 1;
+    clearTimeout(originTimer);
+    if (on) { el.classList.add('zorigin'); clipStage(true); }
+    else if (el.classList.contains('zorigin')) {
+      // keep the corner origin and the clipping until the spring-back is done, so nothing jumps
+      originTimer = setTimeout(() => { if (z.s === 1) { el.classList.remove('zorigin'); clipStage(false); } }, anim ? 470 : 0);
+    }
+    el.classList.toggle('zooming', on && !anim);
+    el.style.transform = on ? `translate(${z.tx}px, ${z.ty}px) scale(${z.s})` : '';
+    el.classList.toggle('zoomed', on);
+  }
+  el.resetZoom = anim => { z.s = 1; z.tx = 0; z.ty = 0; applyZoom(anim); };
+  /* Zoom to scale s, keeping the point (cx, cy) on screen still. */
+  function zoomAt(s, cx, cy) {
+    const b = base();
+    const lx = (cx - b.x - z.tx) / z.s, ly = (cy - b.y - z.ty) / z.s;
+    z.s = Math.min(ZMAX, Math.max(1, s));
+    z.tx = cx - b.x - z.s * lx; z.ty = cy - b.y - z.s * ly;
+    applyZoom();
+  }
+  const canZoom = () => img && !flipped && el === currentCard();
+  function cancelSwipe() { el.classList.remove('dragging'); el.style.transform = ''; }
+  function startPinch() {
+    const [a, b] = [...pts.values()];
+    const r = base();
+    const mx = (a.x + b.x) / 2 - r.x, my = (a.y + b.y) / 2 - r.y;
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: z.s, lx: (mx - z.tx) / z.s, ly: (my - z.ty) / z.s };
+    mode = 'pinch';
+  }
+
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pts.size === 1) {
+      dx = 0; mode = 'pending'; sx = e.clientX; sy = e.clientY;
+    } else if (pts.size === 2) {
+      cancelSwipe();
+      if (canZoom()) startPinch(); else mode = 'done';
+    }
+  });
+
+  el.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    const p = { x: e.clientX, y: e.clientY };
+    pts.set(e.pointerId, p);
+    if (mode === 'pinch' && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const r = base();
+      const mx = (a.x + b.x) / 2 - r.x, my = (a.y + b.y) / 2 - r.y;
+      z.s = Math.min(ZMAX, Math.max(1, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+      z.tx = mx - z.s * pinch.lx; z.ty = my - z.s * pinch.ly;
+      applyZoom();
+    } else if (mode === 'pan') {   // one finger still down after a pinch: move the zoomed card
+      z.tx = pan0.tx + p.x - sx; z.ty = pan0.ty + p.y - sy; applyZoom();
+    } else if (mode === 'pending' || mode === 'swipe') {
+      const mx = p.x - sx, my = p.y - sy;
+      if (mode === 'pending' && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+        mode = Math.abs(mx) > Math.abs(my) ? 'swipe' : 'scroll';
+        if (mode === 'swipe') el.classList.add('dragging');
+      }
+      if (mode === 'swipe') { dx = mx; el.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`; }
+    }
+  });
+
+  function end(e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (mode === 'pinch' || mode === 'pan') {
+      if (pts.size === 1 && z.s > 1) {   // one finger lifted: the other can keep moving the card
+        const p = [...pts.values()][0];
+        mode = 'pan'; sx = p.x; sy = p.y; pan0 = { tx: z.tx, ty: z.ty };
+        return;
+      }
+      el.resetZoom(true);                // fingers lifted: spring back to normal size
+      mode = pts.size ? 'done' : null;
+      return;
+    }
+    if (pts.size > 0) return;
+    const m = mode; mode = null;
+    const tap = e.type === 'pointerup';
+    if (m === 'swipe') {
+      el.classList.remove('dragging');
+      if (tap && dx > 70) next();
+      else if (tap && dx < -70) prev();
+      else el.style.transform = '';
+    } else if (m === 'pending' && tap) {
+      flip();
+    }
+  }
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  /* Mouse wheel / trackpad on a computer: zoom at the pointer, spring back shortly after the wheel stops. */
+  el.addEventListener('wheel', e => {
+    if (!canZoom()) return;
+    e.preventDefault();
+    zoomAt(z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => el.resetZoom(true), 700);
+  }, { passive: false });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+}
+
+document.addEventListener('keydown', e => {
+  if ($('searchOv').classList.contains('open')) { if (e.key === 'Escape') closeSearch(); return; }
+  if ($('overlay').classList.contains('open')) { if (e.key === 'Escape') closeGrid(); return; }
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') next();
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); flip(); }
+});
+
+$('nextBtn').addEventListener('click', next);
+$('prevBtn').addEventListener('click', prev);
+
+/* Category filter, sushi types, shuffle */
+const sel = $('catSelect');
+sel.innerHTML = `<option value="all">כל המנות (${DISHES.length})</option>` +
+  groups.map(g => `<option value="${esc(g)}">${esc(g)} (${DISHES.filter(d => d.group === g).length})</option>`).join('');
+sel.value = cat;
+
+function renderSubs() {
+  const box = $('subs');
+  box.hidden = cat !== SUSHI;
+  if (box.hidden) return;
+  box.innerHTML = [['all', 'כל הסושי'], ...subs.map(s => [s, s])]
+    .map(([v, t]) => `<button type="button" data-sub="${esc(v)}" aria-pressed="${v === sub}">${esc(t)}</button>`).join('');
+}
+function setFilter(newCat, newSub, keepId) {
+  cat = newCat; sub = newCat === SUSHI ? newSub : 'all';
+  store.set('group', cat); store.set('sub', sub);
+  sel.value = cat;
+  renderSubs();
+  buildOrder(keepId);
+  render();
+}
+sel.addEventListener('change', () => setFilter(sel.value, 'all', null));
+$('subs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sub]');
+  if (b) setFilter(SUSHI, b.dataset.sub, null);
+});
+
+const shBtn = $('shuffleBtn');
+shBtn.setAttribute('aria-pressed', String(shuffled));
+shBtn.addEventListener('click', () => {
+  shuffled = !shuffled; store.set('shuffle', shuffled);
+  shBtn.setAttribute('aria-pressed', String(shuffled));
+  buildOrder(null); render();
+});
+
+/* Grid overview: pictures mode or names mode */
+function renderGrid() {
+  const grid = $('grid');
+  const cur = order[pos];
+  let html = '';
+  sections.forEach(sec => {
+    const items = sorted.filter(i => DISHES[i].label === sec && inFilter(DISHES[i]));
+    if (!items.length) return;
+    html += `<h3>${esc(sec)}</h3>`;
+    items.forEach(i => {
+      const d = DISHES[i];
+      const current = i === cur ? ' current' : '';
+      if (gridMode === 'pics') {
+        html += `<button class="tile${current}" type="button" data-i="${i}" aria-label="${esc(d.name)}">${frontHTML(d)}</button>`;
+      } else {
+        html += `<button class="tile name-tile${current}" type="button" data-i="${i}"><span>${esc(d.name)}${spicyHTML(d)}</span></button>`;
+      }
+    });
+  });
+  grid.innerHTML = html;
+  $('modePics').setAttribute('aria-pressed', String(gridMode === 'pics'));
+  $('modeNames').setAttribute('aria-pressed', String(gridMode === 'names'));
+}
+function openGrid() {
+  renderGrid();
+  $('overlay').classList.add('open');
+  const c = $('grid').querySelector('.current');
+  if (c) c.scrollIntoView({ block: 'center' });
+  $('closeBtn').focus();
+}
+function closeGrid() { $('overlay').classList.remove('open'); $('gridBtn').focus(); }
+$('gridBtn').addEventListener('click', openGrid);
+$('closeBtn').addEventListener('click', closeGrid);
+$('modePics').addEventListener('click', () => { gridMode = 'pics'; store.set('gridMode', gridMode); renderGrid(); });
+$('modeNames').addEventListener('click', () => { gridMode = 'names'; store.set('gridMode', gridMode); renderGrid(); });
+
+/* Show one dish as the current card. If it is outside the current filter, switch to all dishes. */
+function goTo(i) {
+  if (!inFilter(DISHES[i])) { setFilter('all', 'all', i); return; }
+  const at = order.indexOf(i);
+  if (at >= 0) pos = at;
+  render();
+}
+$('grid').addEventListener('click', e => {
+  const t = e.target.closest('.tile');
+  if (!t) return;
+  goTo(Number(t.dataset.i));
+  closeGrid();
+});
+
+/* Search: matches dish names, categories and ingredients as you type.
+   Hebrew-aware: final letters (ך ם ן ף ץ) match their regular forms, any apostrophe style matches,
+   and if nothing matches exactly it retries ignoring the vowel letters י and ו (ניגרי / נגירי). */
+const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+const norm = s => s.toLowerCase().replace(/[ךםןףץ]/g, c => FINALS[c]).replace(/[׳‘’`´]/g, "'").replace(/[״“”]/g, '"').replace(/\\/g, '/');
+const strict = s => norm(s).replace(/['"]/g, '');   // apostrophe optional: צילי = צ'ילי
+const loose = s => strict(s).replace(/[֑-ׇ]/g, '').replace(/[יו.,/\-()]/g, '').replace(/\s+/g, '|'); // '|' keeps words apart
+const INDEX = DISHES.map(d => ({
+  n: strict(d.name), c: strict(d.label), d: strict(d.desc || ''),
+  ln: '|' + loose(d.name), all: '|' + loose(d.name + ' ' + d.label + ' ' + (d.desc || '')),
+}));
+
+/* A typed word must start a word in the text, optionally after Hebrew prefix letters (ו ב ה ל מ ש כ),
+   so "צילי" finds "צ'ילי" but not "חצילים". */
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+// quotes: also allow an apostrophe between letters (used to highlight text that still has them)
+const wordRe = (w, flags, quotes) => new RegExp('(^|[^א-תa-z0-9\'"])([ובהלמשכ]{0,2})(' +
+  (quotes ? [...w].map(reEsc).join('[\'"]?') : reEsc(w)) + ')', flags);
+function search(q) {
+  const words = strict(q).trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const res = words.map(w => wordRe(w));
+  const run = useLoose => {
+    const hits = [];
+    sorted.forEach(i => {
+      const x = INDEX[i];
+      let score = 0;
+      for (let k = 0; k < words.length; k++) {
+        const w = words[k], re = res[k];
+        if (useLoose) {
+          const wl = loose(w);
+          if (wl.length < 2) return;
+          if (x.ln.includes(wl)) score += 0; else if (x.all.includes(wl)) score += 1; else return;
+        }
+        else if (x.n.startsWith(w) || x.n.includes(' ' + w)) score += 0;
+        else if (re.test(x.n)) score += 1;
+        else if (re.test(x.c)) score += 2;
+        else if (re.test(x.d)) score += 3;
+        else return;
+      }
+      hits.push({ i, score });
+    });
+    return hits.sort((a, b) => a.score - b.score).map(h => h.i);
+  };
+  const exact = run(false);
+  return exact.length ? exact : run(true);
+}
+/* Wraps the parts of `text` that match the typed words in <mark>. norm() keeps string length, so positions line up. */
+function highlight(text, words) {
+  const t = norm(text);
+  const marks = new Array(text.length).fill(false);
+  words.forEach(w => {
+    const re = wordRe(w, 'g', true);
+    let m;
+    while ((m = re.exec(t))) {
+      const k = m.index + m[1].length + m[2].length;
+      for (let j = k; j < k + m[3].length; j++) marks[j] = true;
+      re.lastIndex = k + 1;
+    }
+  });
+  let out = '', open = false;
+  for (let j = 0; j < text.length; j++) {
+    if (marks[j] && !open) { out += '<mark>'; open = true; }
+    if (!marks[j] && open) { out += '</mark>'; open = false; }
+    out += esc(text[j]);
+  }
+  return out + (open ? '</mark>' : '');
+}
+function renderResults() {
+  const q = $('searchInput').value;
+  $('searchClear').hidden = !q;
+  const words = strict(q).trim().split(/\s+/).filter(Boolean);
+  const list = search(q);
+  const msg = $('searchMsg');
+  if (!words.length) msg.textContent = 'הקלידו שם של מנה או מרכיב, למשל "סלמון", "יוזו" או "דרגון".';
+  else if (!list.length) msg.textContent = 'לא נמצאו מנות.';
+  else msg.textContent = list.length === 1 ? 'נמצאה מנה אחת' : `נמצאו ${list.length} מנות`;
+  $('results').innerHTML = list.map(i => {
+    const d = DISHES[i];
+    const thumb = d.img ? `<img src="${d.img}" alt="" loading="lazy" draggable="false">` : `<div class="noimg">${NOIMG_SVG}</div>`;
+    return `<li><button class="result" type="button" data-i="${i}">
+      <span class="thumb">${thumb}</span>
+      <span class="txt"><span class="nm">${highlight(d.name, words)}${spicyHTML(d)}</span><span class="ct">${esc(d.label)}</span>${d.desc ? `<span class="ds">${highlight(d.desc, words)}</span>` : ''}</span>
+    </button></li>`;
+  }).join('');
+}
+function openSearch() {
+  $('searchOv').classList.add('open');
+  renderResults();
+  $('searchInput').focus();
+  $('searchInput').select();
+}
+function closeSearch() { $('searchInput').blur(); $('searchOv').classList.remove('open'); $('searchBtn').focus(); }
+$('searchBtn').addEventListener('click', openSearch);
+$('searchClose').addEventListener('click', closeSearch);
+$('searchInput').addEventListener('input', () => { renderResults(); $('resultsWrap').scrollTop = 0; });
+$('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const first = $('results').querySelector('.result'); if (first) first.click(); else $('searchInput').blur(); }
+});
+$('searchClear').addEventListener('click', e => { e.preventDefault(); $('searchInput').value = ''; renderResults(); $('searchInput').focus(); });
+$('results').addEventListener('click', e => {
+  const r = e.target.closest('.result');
+  if (!r) return;
+  goTo(Number(r.dataset.i));
+  closeSearch();
+});
+/* Scrolling the results hides the keyboard so more results show. */
+$('resultsWrap').addEventListener('touchstart', () => $('searchInput').blur(), { passive: true });
+
+/* iPhone Safari: block the page's own pinch-zoom (only the card zooms). */
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+
+/* Used by the Android app's Back button: closes the top layer if one is open. Returns true when it handled Back. */
+window.appBack = () => {
+  if ($('searchOv').classList.contains('open')) { closeSearch(); return true; }
+  if ($('overlay').classList.contains('open')) { closeGrid(); return true; }
+  return false;
+};
+
+document.documentElement.lang = 'he';
+document.documentElement.dir = 'rtl';
+renderSubs();
+buildOrder(store.get('cur', null));
+render();
+</script>
+
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hadController = !!navigator.serviceWorker.controller;   // false on the very first visit: no reload then
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true; location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const check = () => { if (document.visibilityState === 'visible' && navigator.onLine) reg.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', check);
+      window.addEventListener('focus', check);
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
